@@ -70,6 +70,13 @@ export function findProbability(inference: unknown): number | null {
   return null
 }
 
+/** A chance as people should read it: 99.9% is "over 99%", never "100%". */
+export function formatChance(p: number): string {
+  if (p >= 0.995) return 'over 99%'
+  if (p <= 0.005) return 'under 1%'
+  return `${Math.round(p * 100)}%`
+}
+
 export function armMean(arm: ArmStats | undefined): number | null {
   return arm && arm.n > 0 ? arm.sum / arm.n : null
 }

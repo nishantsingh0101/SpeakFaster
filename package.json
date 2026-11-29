@@ -11,7 +11,8 @@
     "e2e": "playwright test",
     "preview": "vite preview",
     "sim:gather": "vite-node scripts/simulate.ts -- --gather",
-    "sim:run": "vite-node scripts/simulate.ts -- --run 240"
+    "sim:run": "vite-node scripts/simulate.ts -- --run 240",
+    "sim:aa": "vite-node scripts/simulate.ts -- --run 240 --aa"
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.6.0",

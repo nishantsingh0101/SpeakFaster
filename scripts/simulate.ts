@@ -172,7 +172,8 @@ async function gather(): Promise<void> {
 // Phase 2: simulated people
 // ---------------------------------------------------------------------------
 
-async function run(people: number): Promise<void> {
+/** aa: both arms get the identical phrase bank, so a fair measurement must find no winner. */
+async function run(people: number, aa = false): Promise<void> {
   const inputs = (JSON.parse(readFileSync(INPUTS, 'utf8')) as Inputs).scenarios
   const local = readDotenv('../tools/env.local-backup')
   const envKey = process.env.SIM_ENVIRONMENT_KEY || local.VITE_FLAGSMITH_ENVIRONMENT_KEY
@@ -190,7 +191,8 @@ async function run(people: number): Promise<void> {
     await fs.init({
       environmentID: envKey,
       api: `${base}/api/v1/`,
-      identity: `sim_${String(i).padStart(4, '0')}`,
+      // SIM_PREFIX gives a rerun its own identities (it must still start with sim_ or aa_).
+      identity: `${process.env.SIM_PREFIX || (aa ? 'aa' : 'sim')}_${String(i).padStart(4, '0')}`,
       cacheFlags: false,
       enableEvents: true,
       eventProcessorConfig: { eventsApiUrl: `${base}/api/` },
@@ -201,7 +203,7 @@ async function run(people: number): Promise<void> {
     for (const s of shuffled(inputs, rand).slice(0, ROUNDS)) {
       const scenario = SCENARIOS.find((x) => x.id === s.id)
       if (!scenario) continue
-      const set = arm === 'ai_replies' ? (s.ai[Math.floor(rand() * s.ai.length)] ?? s.bank) : s.bank
+      const set = arm === 'ai_replies' && !aa ? (s.ai[Math.floor(rand() * s.ai.length)] ?? s.bank) : s.bank
       const r = answer(set, scenario.intention, rand, person)
       fs.trackEvent(EV.seconds, { value: Number(r.seconds.toFixed(2)) })
       fs.trackEvent(EV.meant, { value: r.meant })
@@ -221,12 +223,12 @@ async function run(people: number): Promise<void> {
       { people: t.people, answers: t.n, secondsPerAnswer: +(t.seconds / t.n).toFixed(2), meantRate: +(t.meant / t.n).toFixed(3), spelledRate: +(t.spelled / t.n).toFixed(3) },
     ]),
   )
-  writeFileSync(RESULTS, JSON.stringify({ people, summary }, null, 1))
+  writeFileSync(aa ? RESULTS.replace('.json', '-aa.json') : RESULTS, JSON.stringify({ people, aa, summary }, null, 1))
   console.log(JSON.stringify(summary, null, 1))
 }
 
 const args = process.argv.slice(2)
 if (args.includes('--gather')) await gather()
 const runAt = args.indexOf('--run')
-if (runAt >= 0) await run(Number(args[runAt + 1] ?? 240))
+if (runAt >= 0) await run(Number(args[runAt + 1] ?? 240), args.includes('--aa'))
 process.exit(0)

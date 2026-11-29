@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { motion, useMotionValueEvent, useScroll, useTransform } from 'motion/react'
 import { Header, Marquee } from './Chrome.tsx'
 import { useLiveResults, MIN_PER_ARM, type ArmNumbers, type LiveResults } from './useLiveResults.ts'
+import { formatChance } from '@/experiment/scoring.ts'
 
 interface LandingProps {
   onStart: () => void
@@ -350,7 +351,8 @@ function Verdict({ live }: { live: Extract<LiveResults, { state: 'live' }> }) {
   const p = Math.round(live.speedProbability * 100)
   return (
     <p className="text-xl leading-relaxed text-bone-2">
-      Flagsmith gives AI replies a <span className="text-signal">{p}% chance</span> of being faster than the phrase bank.
+      Flagsmith puts the chance that AI replies are faster than the phrase bank at{' '}
+      <span className="text-signal">{formatChance(live.speedProbability)}</span>.
       {p >= 95 ? ' That clears the 95% bar: AI replies win.' : p <= 5 ? ' The phrase bank wins.' : ' Not decided yet.'}
     </p>
   )

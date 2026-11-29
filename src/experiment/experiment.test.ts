@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { pickScenarios, SCENARIOS, ROUNDS_PER_CHALLENGE } from './scenarios.ts'
 import { practiceArm, isArm } from './flagsmith.ts'
 import { bankReplies, repliesFor } from './replies.ts'
-import { summarise, findProbability, armMean, wordCount, type Answer } from './scoring.ts'
+import { summarise, findProbability, formatChance, armMean, wordCount, type Answer } from './scoring.ts'
 
 describe('scenarios', () => {
   it('gives each participant a stable set of distinct rounds', () => {
@@ -93,6 +93,13 @@ describe('scoring', () => {
   it('reads a probability wherever the inference keeps it', () => {
     expect(findProbability({ ai_replies: { probability_to_beat_control: 0.97 } })).toBe(0.97)
     expect(findProbability({ lift: 2 })).toBeNull()
+  })
+
+  it('never rounds a chance up to certainty, or down to impossibility', () => {
+    expect(formatChance(0.999)).toBe('over 99%')
+    expect(formatChance(0.991)).toBe('99%')
+    expect(formatChance(0.5)).toBe('50%')
+    expect(formatChance(0.001)).toBe('under 1%')
   })
 
   it("reads Flagsmith's chance_to_win, not the interval bounds", () => {
