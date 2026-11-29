@@ -4,6 +4,8 @@
 
 **Try it: https://speak-faster.vercel.app** (90 seconds, works on a laptop or desktop)
 
+**Demo video (2:58): https://youtu.be/8BcKKq9d4_s**
+
 Toggle Wars (WeMakeDevs × Flagsmith), **Track 01: Test Something Real**.
 
 ![The same question on both boards: spelling "less sugar" takes 34 seconds, the AI reply takes 4](docs/00-same-question.jpg)
