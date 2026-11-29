@@ -1,0 +1,19 @@
+{
+ "people": 240,
+ "summary": {
+  "ai_replies": {
+   "people": 127,
+   "answers": 508,
+   "secondsPerAnswer": 11.57,
+   "meantRate": 0.911,
+   "spelledRate": 0.219
+  },
+  "phrase_bank": {
+   "people": 113,
+   "answers": 452,
+   "secondsPerAnswer": 13.32,
+   "meantRate": 0.898,
+   "spelledRate": 0.296
+  }
+ }
+}

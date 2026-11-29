@@ -1,7 +1,8 @@
 /**
  * api/suggest.ts
- * Vercel function: four short replies in the speaker's own voice, from
- * Google Gemini (free tier). The API key lives only here, never in the browser.
+ * Vercel function: four short replies in the speaker's own voice. Groq
+ * (Qwen) is tried first when configured, Google Gemini is the backup. API
+ * keys live only here, never in the browser.
  *
  * Isolated from src/ (structure.md): it shares only the request contract.
  */
@@ -10,6 +11,8 @@ import { cleanReplies, parseSuggestRequest, REPLY_COUNT, type SuggestRequest } f
 
 const DEFAULT_MODEL = 'gemini-2.5-flash'
 const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models'
+const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b'
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions'
 const UPSTREAM_TIMEOUT_MS = 8000
 const RATE_LIMIT_PER_MINUTE = 30
 
@@ -24,6 +27,9 @@ Rules:
 - Return only a JSON array of ${REPLY_COUNT} strings.`
 
 export interface Env {
+  /** Groq, tried before Gemini when set. Several keys may be comma separated. */
+  GROQ_API_KEY?: string
+  GROQ_MODEL?: string
   GEMINI_API_KEY?: string
   /** Several keys, comma separated. The first is used; the others take over if it fails. */
   GEMINI_API_KEYS?: string
@@ -42,15 +48,33 @@ export function resetKeyCooldowns(): void {
   restingUntil.clear()
 }
 
-export function keysFrom(env: Env): string[] {
-  const all = [...(env.GEMINI_API_KEYS ?? '').split(','), env.GEMINI_API_KEY ?? '']
+function splitKeys(...lists: (string | undefined)[]): string[] {
+  const all = lists.flatMap((l) => (l ?? '').split(','))
   return [...new Set(all.map((k) => k.trim()).filter((k) => k.length > 0))]
 }
 
-/** Keys in order, skipping any that are resting. If all are resting, try them anyway. */
-function usableKeys(keys: string[], now: number): string[] {
-  const awake = keys.filter((k) => (restingUntil.get(k) ?? 0) <= now)
-  return awake.length > 0 ? awake : keys
+/** Gemini keys, in order. */
+export function keysFrom(env: Env): string[] {
+  return splitKeys(env.GEMINI_API_KEYS, env.GEMINI_API_KEY)
+}
+
+interface Route {
+  provider: 'groq' | 'gemini'
+  key: string
+}
+
+/** Every key to try, Groq first. */
+function routesFrom(env: Env): Route[] {
+  return [
+    ...splitKeys(env.GROQ_API_KEY).map((key): Route => ({ provider: 'groq', key })),
+    ...keysFrom(env).map((key): Route => ({ provider: 'gemini', key })),
+  ]
+}
+
+/** Routes in order, skipping keys that are resting. If all are resting, try them anyway. */
+function usableRoutes(routes: Route[], now: number): Route[] {
+  const awake = routes.filter((r) => (restingUntil.get(r.key) ?? 0) <= now)
+  return awake.length > 0 ? awake : routes
 }
 
 type Attempt = { ok: true; replies: string[] } | { ok: false; status: number; retryable: boolean }
@@ -82,22 +106,66 @@ export async function handleSuggest(raw: unknown, env: Env, fetchFn: typeof fetc
   const parsed = parseSuggestRequest(raw)
   if ('error' in parsed) return { status: 400, body: { error: parsed.error } }
 
-  const keys = keysFrom(env)
-  if (keys.length === 0) return { status: 503, body: { error: 'Suggestions are not configured on this server.' } }
+  const routes = routesFrom(env)
+  if (routes.length === 0) return { status: 503, body: { error: 'Suggestions are not configured on this server.' } }
 
-  const model = env.GEMINI_MODEL || DEFAULT_MODEL
   const prompt = buildPrompt(parsed)
   let last: Attempt = { ok: false, status: 502, retryable: false }
-  for (const key of usableKeys(keys, Date.now())) {
-    last = await callGemini(key, model, prompt, fetchFn)
+  for (const route of usableRoutes(routes, Date.now())) {
+    last =
+      route.provider === 'groq'
+        ? await callGroq(route.key, env.GROQ_MODEL || DEFAULT_GROQ_MODEL, prompt, fetchFn)
+        : await callGemini(route.key, env.GEMINI_MODEL || DEFAULT_MODEL, prompt, fetchFn)
     if (last.ok) return { status: 200, body: { replies: last.replies } }
-    if (last.status === 429) restingUntil.set(key, Date.now() + RATE_LIMIT_COOLDOWN_MS)
-    if (last.status === 401 || last.status === 403 || last.status === 400) restingUntil.set(key, Date.now() + REJECTED_COOLDOWN_MS)
-    // Bad output is not the key's fault; another key would not help.
-    if (!last.retryable) break
+    if (last.status === 429) restingUntil.set(route.key, Date.now() + RATE_LIMIT_COOLDOWN_MS)
+    if (last.status === 401 || last.status === 403 || last.status === 400) restingUntil.set(route.key, Date.now() + REJECTED_COOLDOWN_MS)
+    // Bad output from Gemini will not improve on another Gemini key; a different provider might.
+    if (!last.retryable && route.provider === 'gemini') break
   }
   if (!last.ok && last.status === 504) return { status: 504, body: { error: 'The suggestion service timed out.' } }
   return { status: 502, body: { error: 'The suggestion service did not answer.' } }
+}
+
+/** Groq speaks the OpenAI chat format. Its JSON mode needs an object, so ask for {"replies": [...]}. */
+async function callGroq(key: string, model: string, prompt: string, fetchFn: typeof fetch): Promise<Attempt> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
+  try {
+    const res = await fetchFn(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      signal: controller.signal,
+      body: JSON.stringify({
+        model,
+        temperature: 0.8,
+        max_tokens: 300,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: `${SYSTEM_PROMPT}\nWrap the array in an object: {"replies": [...]}.` },
+          { role: 'user', content: prompt },
+        ],
+      }),
+    })
+    if (!res.ok) {
+      console.error('[suggest] groq status', res.status)
+      return { ok: false, status: res.status, retryable: true }
+    }
+    const data = (await res.json()) as { choices?: { message?: { content?: string } }[] }
+    let replies: string[] = []
+    try {
+      const parsed: unknown = JSON.parse(data.choices?.[0]?.message?.content ?? '')
+      replies = cleanReplies(Array.isArray(parsed) ? parsed : (parsed as { replies?: unknown } | null)?.replies)
+    } catch {
+      replies = []
+    }
+    if (replies.length === 0) return { ok: false, status: 502, retryable: false }
+    return { ok: true, replies }
+  } catch (err) {
+    console.error('[suggest] groq request failed', err instanceof Error ? err.message : 'unknown error')
+    return { ok: false, status: 504, retryable: true }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 async function callGemini(key: string, model: string, prompt: string, fetchFn: typeof fetch): Promise<Attempt> {
@@ -174,6 +242,8 @@ export async function POST(request: Request): Promise<Response> {
     return json(400, { error: 'Body must be JSON.' })
   }
   const result = await handleSuggest(raw, {
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GROQ_MODEL: process.env.GROQ_MODEL,
     GEMINI_API_KEY: process.env.GEMINI_API_KEY,
     GEMINI_API_KEYS: process.env.GEMINI_API_KEYS,
     GEMINI_MODEL: process.env.GEMINI_MODEL,

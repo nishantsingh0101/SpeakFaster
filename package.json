@@ -9,7 +9,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "sim:gather": "vite-node scripts/simulate.ts -- --gather",
+    "sim:run": "vite-node scripts/simulate.ts -- --run 240"
   },
   "dependencies": {
     "@flagsmith/flagsmith": "^12.6.0",

@@ -127,3 +127,49 @@ describe('multiple keys', () => {
     expect(usedKeys(f)).toEqual(['k1', 'k2'])
   })
 })
+
+describe('Groq first, Gemini as backup', () => {
+  beforeEach(() => resetKeyCooldowns())
+
+  function groq(replies: unknown, status = 200): ReturnType<typeof vi.fn> {
+    return vi.fn().mockResolvedValue({
+      ok: status === 200,
+      status,
+      json: () => Promise.resolve({ choices: [{ message: { content: JSON.stringify({ replies }) } }] }),
+    })
+  }
+
+  it('uses Groq when a Groq key is set, with the key as a bearer token', async () => {
+    const fetchFn = groq(['Yes please', 'No thanks', 'Maybe later', 'With ginger'])
+    const result = await handleSuggest(body, { GROQ_API_KEY: 'gsk-test', GEMINI_API_KEY: 'g' }, fetchFn as unknown as typeof fetch)
+    expect(result.body).toEqual({ replies: ['Yes please', 'No thanks', 'Maybe later', 'With ginger'] })
+    const [url, init] = fetchFn.mock.calls[0] as [string, RequestInit]
+    expect(url).toContain('api.groq.com')
+    expect(url).not.toContain('gsk-test')
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer gsk-test')
+  })
+
+  it('falls back to Gemini when Groq is rate limited', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 429, json: () => Promise.resolve({}) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ candidates: [{ content: { parts: [{ text: JSON.stringify(['a', 'b', 'c', 'd']) }] } }] }),
+      })
+    const result = await handleSuggest(body, { GROQ_API_KEY: 'gsk', GEMINI_API_KEY: 'g' }, fetchFn as unknown as typeof fetch)
+    expect(result.body).toEqual({ replies: ['a', 'b', 'c', 'd'] })
+    expect(String(fetchFn.mock.calls[1]?.[0])).toContain('generativelanguage')
+  })
+
+  it('accepts a bare JSON array from Groq too', async () => {
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ choices: [{ message: { content: '["a","b","c","d"]' } }] }),
+    })
+    const result = await handleSuggest(body, { GROQ_API_KEY: 'gsk' }, fetchFn as unknown as typeof fetch)
+    expect(result.body).toEqual({ replies: ['a', 'b', 'c', 'd'] })
+  })
+})

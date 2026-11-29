@@ -30,6 +30,8 @@ function devApi(env: Record<string, string>): Plugin {
               raw = null
             }
             const result = await mod.handleSuggest(raw, {
+              GROQ_API_KEY: env.GROQ_API_KEY,
+              GROQ_MODEL: env.GROQ_MODEL,
               GEMINI_API_KEY: env.GEMINI_API_KEY,
               GEMINI_API_KEYS: env.GEMINI_API_KEYS,
               GEMINI_MODEL: env.GEMINI_MODEL,

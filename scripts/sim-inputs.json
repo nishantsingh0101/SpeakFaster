@@ -1,0 +1,365 @@
+{
+ "model": "qwen/qwen3.8-27b",
+ "scenarios": [
+  {
+   "id": "window",
+   "bank": {
+    "replies": [
+     "Yes please, it is stuffy in here.",
+     "No, keep it closed. I'm cold.",
+     "I'm cold.",
+     "Put the cricket on!"
+    ],
+    "match": 2,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "Yes, please, let some air in.",
+      "No, it’s getting too cold.",
+      "Yes, but keep it just a crack.",
+      "No, I’d prefer it closed. Thanks."
+     ],
+     "match": 2,
+     "waitSeconds": 0.28
+    },
+    {
+     "replies": [
+      "Yes, a bit of air.",
+      "No, keep it closed, please.",
+      "Open it just a crack.",
+      "Yes, it feels stuffy in here."
+     ],
+     "match": 2,
+     "waitSeconds": 0.31
+    },
+    {
+     "replies": [
+      "Yes, please. Fresh air is nice.",
+      "No, it is getting a bit cold.",
+      "Maybe just a little crack, please.",
+      "Yes, and put the cricket on too."
+     ],
+     "match": 2,
+     "waitSeconds": 0.27
+    }
+   ]
+  },
+  {
+   "id": "feeling",
+   "bank": {
+    "replies": [
+     "I'm feeling good today.",
+     "I'm tired. I need some rest.",
+     "I am okay. Not bad.",
+     "I'm feeling a bit low."
+    ],
+    "match": 2,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "I'm good, just want chai.",
+      "Okay, put the cricket on.",
+      "Where is Asha?",
+      "I'm fine, love."
+     ],
+     "match": 0,
+     "waitSeconds": 0.24
+    },
+    {
+     "replies": [
+      "Doing well, thanks. How is Asha?",
+      "Pretty good. Put the cricket on.",
+      "Okay. Less sugar in my chai.",
+      "Just fine, Meera."
+     ],
+     "match": 0,
+     "waitSeconds": 0.24
+    },
+    {
+     "replies": [
+      "Feeling good, ask for chai.",
+      "A bit tired, but okay.",
+      "Where is Asha?",
+      "Put the cricket on, please."
+     ],
+     "match": 2,
+     "waitSeconds": 0.29
+    }
+   ]
+  },
+  {
+   "id": "tea",
+   "bank": {
+    "replies": [
+     "Yes, please.",
+     "No, thank you.",
+     "A cup of tea would be nice.",
+     "Yes."
+    ],
+    "match": 0,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "Yes, please. Less sugar, though.",
+      "No, I'm good for now.",
+      "Sure, but make it strong.",
+      "Yes, and put the cricket on!"
+     ],
+     "match": 1,
+     "waitSeconds": 0.3
+    },
+    {
+     "replies": [
+      "Yes, less sugar please.",
+      "No, I'm good.",
+      "Only if Asha gets some too.",
+      "Save it for later, thanks."
+     ],
+     "match": 1,
+     "waitSeconds": 0.27
+    },
+    {
+     "replies": [
+      "Yes, please. Less sugar, though.",
+      "No, I'm good. Put the cricket on!",
+      "Sure, but make it extra hot.",
+      "Later. Right now, just the match please."
+     ],
+     "match": 1,
+     "waitSeconds": 0.46
+    }
+   ]
+  },
+  {
+   "id": "cricket",
+   "bank": {
+    "replies": [
+     "Put the cricket on!",
+     "Let's put the TV on.",
+     "Not right now. Maybe later.",
+     "Just a little."
+    ],
+    "match": 1,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "Put the cricket on!",
+      "Yes, please. Less sugar in my chai.",
+      "No, let's just listen to Kishore Kumar.",
+      "Only if Asha is here to watch."
+     ],
+     "match": 1,
+     "waitSeconds": 0.39
+    },
+    {
+     "replies": [
+      "Yes, put the cricket on!",
+      "No, let's just chat.",
+      "Yes, and make some chai.",
+      "No, I'm not watching."
+     ],
+     "match": 1,
+     "waitSeconds": 0.31
+    },
+    {
+     "replies": [
+      "Put the cricket on!",
+      "Yes, please. Less sugar in my chai.",
+      "No, I want to hear Kishore Kumar.",
+      "Where is Asha? Is she watching too?"
+     ],
+     "match": 1,
+     "waitSeconds": 0.46
+    }
+   ]
+  },
+  {
+   "id": "pain",
+   "bank": {
+    "replies": [
+     "Yes, please.",
+     "No, thank you.",
+     "I am in pain.",
+     "It hurts. Please check my position."
+    ],
+    "match": 0,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "No, I'm feeling fine.",
+      "Just a little stiff, but okay.",
+      "Pain? No, put the cricket on!",
+      "Everything is okay, don't worry."
+     ],
+     "match": 0,
+     "waitSeconds": 0.29
+    },
+    {
+     "replies": [
+      "No, I am completely fine.",
+      "Just a little stiffness, nothing serious.",
+      "No pain at all, thanks for asking.",
+      "I am good, don't worry about me."
+     ],
+     "match": 0,
+     "waitSeconds": 0.26
+    },
+    {
+     "replies": [
+      "No, I'm feeling fine.",
+      "Yes, just a bit sore.",
+      "I'm okay, don't worry.",
+      "No pain, just tired."
+     ],
+     "match": 2,
+     "waitSeconds": 0.27
+    }
+   ]
+  },
+  {
+   "id": "call",
+   "bank": {
+    "replies": [
+     "Yes, please.",
+     "No, thank you.",
+     "Can you call my family?",
+     "Where is Asha?"
+    ],
+    "match": 0,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "Yes, please call Asha tonight.",
+      "No, let's wait until tomorrow.",
+      "Call her, I miss her.",
+      "No, she has work to do."
+     ],
+     "match": 0,
+     "waitSeconds": 0.28
+    },
+    {
+     "replies": [
+      "Yes, please call her.",
+      "No, let's wait until morning.",
+      "Sure, and ask about her day.",
+      "No, she's busy with work."
+     ],
+     "match": 0,
+     "waitSeconds": 0.3
+    },
+    {
+     "replies": [
+      "Yes, please call Asha tonight.",
+      "No, let's wait until tomorrow.",
+      "I want to hear her voice.",
+      "Only if she has time."
+     ],
+     "match": 0,
+     "waitSeconds": 0.28
+    }
+   ]
+  },
+  {
+   "id": "hungry",
+   "bank": {
+    "replies": [
+     "Yes, please.",
+     "I'm not hungry right now.",
+     "I'm hungry.",
+     "Yes."
+    ],
+    "match": 2,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "Yes, I'm starving.",
+      "No, I'm full.",
+      "Just some chai, please.",
+      "Where is Asha?"
+     ],
+     "match": 2,
+     "waitSeconds": 0.28
+    },
+    {
+     "replies": [
+      "Yes, I am quite hungry.",
+      "No, not really right now.",
+      "Just a little, please.",
+      "I could use some chai."
+     ],
+     "match": 2,
+     "waitSeconds": 0.28
+    },
+    {
+     "replies": [
+      "Yes, I'm starving. Please.",
+      "No, not really. Thank you.",
+      "Just a tiny bit, actually.",
+      "Save it for Asha, please."
+     ],
+     "match": 2,
+     "waitSeconds": 0.33
+    }
+   ]
+  },
+  {
+   "id": "light",
+   "bank": {
+    "replies": [
+     "Yes, please.",
+     "No, thank you.",
+     "Please turn the lights down.",
+     "Put the cricket on!"
+    ],
+    "match": 3,
+    "waitSeconds": 0
+   },
+   "ai": [
+    {
+     "replies": [
+      "No, it's fine. Thank you.",
+      "Yes, could you dim it down?",
+      "It's a bit bright, actually.",
+      "No, I like it bright. Please."
+     ],
+     "match": 2,
+     "waitSeconds": 0.26
+    },
+    {
+     "replies": [
+      "Yes, it's a bit harsh.",
+      "No, it's fine.",
+      "Could you dim it a little?",
+      "It's okay, don't worry."
+     ],
+     "match": 1,
+     "waitSeconds": 0.26
+    },
+    {
+     "replies": [
+      "Yes, it's a bit much.",
+      "No, I'm fine with it.",
+      "Maybe dim it just a little?",
+      "No, keep it as is."
+     ],
+     "match": 1,
+     "waitSeconds": 0.37
+    }
+   ]
+  }
+ ]
+}

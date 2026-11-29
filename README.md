@@ -43,6 +43,29 @@ Honesty rules built into the code:
 - If the model fails on the AI board, that round falls back to the bank and an `ai_fallback` event is recorded, so mixed rounds can be reported, not hidden.
 - After any choice, nothing can be chosen again until the pointer moves, so a resting pointer never answers on its own.
 
+## Simulation first: what we expect (clearly simulated)
+
+Before asking real people, we ran **240 simulated participants** through the real system, to check the pipeline and to make a prediction that real people can prove wrong.
+
+What is real in the simulation:
+- **The replies.** For each of the 8 questions, the actual phrase bank and 3 actual AI reply sets (24 model calls), with the actual wait measured for each. Saved in [`scripts/sim-inputs.json`](scripts/sim-inputs.json) so anyone can read them.
+- **Whether a reply said what Ravi meant.** Decided by a separate, strict model call per board ("a reply that drops less sugar does not count"), not by us.
+- **The assignment and the maths.** Every simulated person got their board from the real `reply_mode` flag through the real Flagsmith SDK, and the result below is Flagsmith's own Bayesian analysis.
+
+What is simulated: the people. Each one has their own reading speed (3 to 5 words a second), pointing time (0.5 to 1.3 s, plus the app's 0.9 s rest), spelling speed (2 to 3.2 s a letter, with word prediction) and a 15 to 30% chance of accepting a near miss instead of spelling. The model is [`scripts/simModel.ts`](scripts/simModel.ts), and it is unit tested.
+
+Every simulated identity starts with `sim_`, and they were sent only to a **separate, self-hosted Flagsmith**, never to the live experiment.
+
+| Metric (Flagsmith, 113 bank vs 127 AI) | AI replies vs phrase bank | Chance AI is better |
+|---|---|---|
+| Seconds per answer | **13% faster** (11.6 s vs 13.3 s; 95% interval 2% to 24%) | **99.1%** |
+| Said what they meant | +1.5% (inconclusive) | 74% |
+| Gave up and spelled | **26% less often** | **99.99%** |
+
+**Prediction: AI replies win on speed without hurting meaning**, because they include the detail that matters ("Yes, less sugar please") often enough to save a slow spell. The AI wait barely counts (about 0.3 s). The phrase bank still wins some questions outright ("I'm tired. I need some rest.").
+
+Limits we know about: simulated people never get tired, never misread, and never hesitate between two close replies, and the judge is itself a model. Rerun it with `npm run sim:gather` then `npm run sim:run`. **The real answer comes from the live experiment below, and we report it either way.**
+
 ## How Flagsmith is used
 
 - **Experimentation** decides the hypothesis: flag, exposures, three metrics, Bayesian result.
@@ -57,7 +80,7 @@ Remove Flagsmith and the experiment stops existing: nobody is assigned a board, 
 npm install
 cp .env.example .env   # add your keys
 npm run dev            # http://localhost:5173
-npm test               # 176 unit tests
+npm test               # 190 unit tests
 npm run build
 ```
 
@@ -69,7 +92,7 @@ npm run build
 4. Create an experiment on `reply_mode` with those metrics and start it.
 5. Put the client-side environment key in `VITE_FLAGSMITH_ENVIRONMENT_KEY`, the experiment id in `FLAGSMITH_EXPERIMENT_ID` and an organisation API key in `FLAGSMITH_ADMIN_API_KEY`.
 
-AI replies need a free Gemini API key in `GEMINI_API_KEY` (server side only).
+AI replies need a free Groq key in `GROQ_API_KEY` (Qwen 3.8 27B, tried first) and/or a free Gemini key in `GEMINI_API_KEYS` (the backup). Both stay server side only.
 
 ### Deploy
 
