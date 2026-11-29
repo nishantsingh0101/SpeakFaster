@@ -2,6 +2,8 @@
 
 **A live Flagsmith experiment for people who cannot speak.** Some people answer at 8 words a minute, spelling with their eyes. Should their talking board use AI replies, or a private phrase bank? We are finding out with real people, and Flagsmith Experimentation decides.
 
+**Try it: https://speak-faster.vercel.app** (90 seconds, works on a laptop or desktop)
+
 Toggle Wars (WeMakeDevs × Flagsmith), **Track 01: Test Something Real**.
 
 ## The hypothesis
