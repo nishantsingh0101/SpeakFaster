@@ -71,5 +71,17 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: { chunkSizeWarningLimit: 1200 },
+    server: {
+      // Self-hosted Flagsmith behind the app's own address: one public link carries both.
+      proxy: {
+        '/flagsmith': {
+          target: env.FLAGSMITH_PROXY_TARGET || 'http://127.0.0.1:8000',
+          changeOrigin: true,
+          rewrite: (path: string) => path.replace(/^\/flagsmith/, ''),
+        },
+      },
+      // Accept requests that arrive through a Cloudflare tunnel address.
+      allowedHosts: ['.trycloudflare.com', 'localhost', '127.0.0.1'],
+    },
   }
 })

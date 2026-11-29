@@ -40,8 +40,18 @@ const PARTICIPANT_KEY = 'speakfaster:participant:v1'
 const INIT_TIMEOUT_MS = 5000
 
 const ENV_KEY = import.meta.env.VITE_FLAGSMITH_ENVIRONMENT_KEY as string | undefined
-const API_URL = import.meta.env.VITE_FLAGSMITH_API_URL as string | undefined
-const EVENTS_URL = import.meta.env.VITE_FLAGSMITH_EVENTS_URL as string | undefined
+/**
+ * A relative URL (like /flagsmith/api/v1/) means "Flagsmith is served by the
+ * same site", which is how one public link can carry both the app and a
+ * self-hosted Flagsmith. The SDK needs an absolute URL, so resolve it here.
+ */
+function absolute(url: string | undefined): string | undefined {
+  if (!url) return undefined
+  return url.startsWith('/') ? `${window.location.origin}${url}` : url
+}
+
+const API_URL = absolute(import.meta.env.VITE_FLAGSMITH_API_URL as string | undefined)
+const EVENTS_URL = absolute(import.meta.env.VITE_FLAGSMITH_EVENTS_URL as string | undefined)
 
 let ready = false
 let initPromise: Promise<boolean> | null = null
