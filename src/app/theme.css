@@ -1,0 +1,171 @@
+@import "tailwindcss";
+@import "@fontsource-variable/oswald";
+@import "@fontsource/instrument-serif/400.css";
+@import "@fontsource/instrument-serif/400-italic.css";
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+
+/*
+ * Speak Faster: an "on air" broadcast look. Warm ink, bone paper, one signal
+ * colour. Contrast (checked): bone on ink about 15:1, ink on bone about 15:1,
+ * signal #ff5a2c on ink about 6:1, ink on signal about 6:1.
+ */
+@theme {
+  --color-ink: #0f100d;
+  --color-ink-2: #181a15;
+  --color-ink-3: #22251d;
+  --color-olive: #262a1f;
+  --color-bone: #ece9df;
+  --color-bone-2: #d8d4c5;
+  --color-mute: #9a978b;
+  --color-signal: #ff5a2c;
+  --color-signal-2: #ff8a63;
+  --color-go: #b9f25c;
+
+  --font-display: "Oswald Variable", "Oswald", Impact, "Arial Narrow", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-body: "Atkinson Hyperlegible", system-ui, sans-serif;
+
+  /* Names the reused onboarding screens expect. */
+  --color-wood: #0f100d;
+  --color-surface: #22251d;
+  --color-brass: #ff5a2c;
+  --color-text: #ece9df;
+  --color-warning: #ff5a2c;
+  --color-glow: #ff8a63;
+}
+
+:root {
+  color-scheme: dark;
+  background: var(--color-ink);
+  color: var(--color-bone);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+}
+
+/* Big condensed poster type. */
+.display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  font-weight: 650;
+  line-height: 0.86;
+  letter-spacing: -0.012em;
+}
+
+/* The one human word in a headline. */
+.accent {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: -0.01em;
+}
+
+/* Outlined letters. Named so they never collide with Tailwind's `outline` utility. */
+.stroke-ink,
+.stroke-bone {
+  color: transparent;
+  -webkit-text-stroke: 2px var(--stroke);
+  transition: -webkit-text-stroke-color 0.3s;
+}
+.stroke-ink { --stroke: var(--color-ink); }
+.stroke-bone { --stroke: var(--color-bone); }
+.group:hover .stroke-bone { --stroke: var(--color-signal); }
+
+.mono {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-feature-settings: "tnum";
+}
+
+.tnum { font-variant-numeric: tabular-nums; }
+
+.label {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+/* Film grain over everything, very faint. */
+.grain::after {
+  content: "";
+  pointer-events: none;
+  position: fixed;
+  inset: -50%;
+  z-index: 80;
+  opacity: 0.07;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: grain 1.2s steps(6) infinite;
+}
+
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  20% { transform: translate(-3%, 2%); }
+  40% { transform: translate(2%, -3%); }
+  60% { transform: translate(-2%, -1%); }
+  80% { transform: translate(3%, 3%); }
+  100% { transform: translate(0, 0); }
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.marquee-track { animation: marquee 38s linear infinite; }
+
+@keyframes blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.blink { animation: blink 1s step-end infinite; }
+
+@keyframes onair {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(255 90 44 / 0.55); }
+  50% { box-shadow: 0 0 0 10px rgb(255 90 44 / 0); }
+}
+
+.onair { animation: onair 1.8s ease-out infinite; }
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+
+.pop { animation: pop 0.45s ease-out; }
+
+/* Reduced motion: visual animation off. Pointer smoothing is input filtering and stays on. */
+@media (prefers-reduced-motion: reduce) {
+  .grain::after, .marquee-track, .blink, .onair, .pop { animation: none !important; }
+  * { transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-signal);
+  outline-offset: 3px;
+}
+
+::selection { background: var(--color-signal); color: var(--color-ink); }
+
+/* Lenis smooth scroll */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+/* Classes the reused onboarding screens use, mapped onto this look. */
+.wood { background-color: var(--color-ink); }
+.engraved {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--color-bone);
+}
