@@ -29,7 +29,11 @@ function devApi(env: Record<string, string>): Plugin {
             } catch {
               raw = null
             }
-            const result = await mod.handleSuggest(raw, { GEMINI_API_KEY: env.GEMINI_API_KEY, GEMINI_MODEL: env.GEMINI_MODEL })
+            const result = await mod.handleSuggest(raw, {
+              GEMINI_API_KEY: env.GEMINI_API_KEY,
+              GEMINI_API_KEYS: env.GEMINI_API_KEYS,
+              GEMINI_MODEL: env.GEMINI_MODEL,
+            })
             res.statusCode = result.status
             res.setHeader('Content-Type', 'application/json')
             res.end(JSON.stringify(result.body))

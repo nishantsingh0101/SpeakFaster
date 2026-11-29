@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { allowRequest, handleSuggest } from './suggest.ts'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
+import { allowRequest, handleSuggest, keysFrom, resetKeyCooldowns } from './suggest.ts'
 import { parseSuggestRequest } from '../shared/suggestSchema.ts'
 
 const body = {
@@ -73,5 +73,57 @@ describe('allowRequest', () => {
     for (let i = 0; i < 30; i++) expect(allowRequest(ip, 1000 + i)).toBe(true)
     expect(allowRequest(ip, 2000)).toBe(false)
     expect(allowRequest(ip, 70_000)).toBe(true)
+  })
+})
+
+describe('multiple keys', () => {
+  function byKey(statusFor: Record<string, number>): ReturnType<typeof vi.fn> {
+    return vi.fn((_url: string, init: RequestInit) => {
+      const key = (init.headers as Record<string, string>)['x-goog-api-key'] ?? ''
+      const status = statusFor[key] ?? 200
+      return Promise.resolve({
+        ok: status === 200,
+        status,
+        json: () => Promise.resolve({ candidates: [{ content: { parts: [{ text: JSON.stringify(['a', 'b', 'c', 'd']) }] } }] }),
+      })
+    })
+  }
+  const usedKeys = (f: ReturnType<typeof vi.fn>): string[] =>
+    (f.mock.calls as [string, RequestInit][]).map(([, init]) => (init.headers as Record<string, string>)['x-goog-api-key'] ?? '')
+
+  beforeEach(() => resetKeyCooldowns())
+
+  it('reads a comma separated list and the single key, without duplicates', () => {
+    expect(keysFrom({ GEMINI_API_KEYS: ' k1, k2 ,,k1', GEMINI_API_KEY: 'k3' })).toEqual(['k1', 'k2', 'k3'])
+  })
+
+  it('uses the first key when it works', async () => {
+    const f = byKey({})
+    await handleSuggest(body, { GEMINI_API_KEYS: 'k1,k2' }, f as unknown as typeof fetch)
+    expect(usedKeys(f)).toEqual(['k1'])
+  })
+
+  it('falls over to the next key on a rate limit and rests the limited one', async () => {
+    const f = byKey({ k1: 429 })
+    const r = await handleSuggest(body, { GEMINI_API_KEYS: 'k1,k2' }, f as unknown as typeof fetch)
+    expect(r.status).toBe(200)
+    expect(usedKeys(f)).toEqual(['k1', 'k2'])
+    const g = byKey({})
+    await handleSuggest(body, { GEMINI_API_KEYS: 'k1,k2' }, g as unknown as typeof fetch)
+    expect(usedKeys(g)).toEqual(['k2'])
+  })
+
+  it('skips a rejected key', async () => {
+    const f = byKey({ k1: 403 })
+    const r = await handleSuggest(body, { GEMINI_API_KEYS: 'k1,k2,k3' }, f as unknown as typeof fetch)
+    expect(r.status).toBe(200)
+    expect(usedKeys(f)).toEqual(['k1', 'k2'])
+  })
+
+  it('reports failure only when every key fails', async () => {
+    const f = byKey({ k1: 500, k2: 429 })
+    const r = await handleSuggest(body, { GEMINI_API_KEYS: 'k1,k2' }, f as unknown as typeof fetch)
+    expect(r.status).toBe(502)
+    expect(usedKeys(f)).toEqual(['k1', 'k2'])
   })
 })

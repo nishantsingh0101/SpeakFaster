@@ -25,8 +25,35 @@ Rules:
 
 export interface Env {
   GEMINI_API_KEY?: string
+  /** Several keys, comma separated. The first is used; the others take over if it fails. */
+  GEMINI_API_KEYS?: string
   GEMINI_MODEL?: string
 }
+
+/** A key that hit its rate limit rests this long before it is tried again. */
+const RATE_LIMIT_COOLDOWN_MS = 60_000
+/** A key the API rejects (revoked, wrong project) rests longer. */
+const REJECTED_COOLDOWN_MS = 10 * 60_000
+
+const restingUntil = new Map<string, number>()
+
+/** For tests. */
+export function resetKeyCooldowns(): void {
+  restingUntil.clear()
+}
+
+export function keysFrom(env: Env): string[] {
+  const all = [...(env.GEMINI_API_KEYS ?? '').split(','), env.GEMINI_API_KEY ?? '']
+  return [...new Set(all.map((k) => k.trim()).filter((k) => k.length > 0))]
+}
+
+/** Keys in order, skipping any that are resting. If all are resting, try them anyway. */
+function usableKeys(keys: string[], now: number): string[] {
+  const awake = keys.filter((k) => (restingUntil.get(k) ?? 0) <= now)
+  return awake.length > 0 ? awake : keys
+}
+
+type Attempt = { ok: true; replies: string[] } | { ok: false; status: number; retryable: boolean }
 
 export interface SuggestResult {
   status: number
@@ -55,10 +82,25 @@ export async function handleSuggest(raw: unknown, env: Env, fetchFn: typeof fetc
   const parsed = parseSuggestRequest(raw)
   if ('error' in parsed) return { status: 400, body: { error: parsed.error } }
 
-  const key = env.GEMINI_API_KEY
-  if (!key) return { status: 503, body: { error: 'Suggestions are not configured on this server.' } }
+  const keys = keysFrom(env)
+  if (keys.length === 0) return { status: 503, body: { error: 'Suggestions are not configured on this server.' } }
 
   const model = env.GEMINI_MODEL || DEFAULT_MODEL
+  const prompt = buildPrompt(parsed)
+  let last: Attempt = { ok: false, status: 502, retryable: false }
+  for (const key of usableKeys(keys, Date.now())) {
+    last = await callGemini(key, model, prompt, fetchFn)
+    if (last.ok) return { status: 200, body: { replies: last.replies } }
+    if (last.status === 429) restingUntil.set(key, Date.now() + RATE_LIMIT_COOLDOWN_MS)
+    if (last.status === 401 || last.status === 403 || last.status === 400) restingUntil.set(key, Date.now() + REJECTED_COOLDOWN_MS)
+    // Bad output is not the key's fault; another key would not help.
+    if (!last.retryable) break
+  }
+  if (!last.ok && last.status === 504) return { status: 504, body: { error: 'The suggestion service timed out.' } }
+  return { status: 502, body: { error: 'The suggestion service did not answer.' } }
+}
+
+async function callGemini(key: string, model: string, prompt: string, fetchFn: typeof fetch): Promise<Attempt> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS)
   try {
@@ -68,7 +110,7 @@ export async function handleSuggest(raw: unknown, env: Env, fetchFn: typeof fetc
       signal: controller.signal,
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: [{ role: 'user', parts: [{ text: buildPrompt(parsed) }] }],
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
           temperature: 0.8,
           maxOutputTokens: 300,
@@ -80,7 +122,8 @@ export async function handleSuggest(raw: unknown, env: Env, fetchFn: typeof fetc
     })
     if (!res.ok) {
       console.error('[suggest] upstream status', res.status)
-      return { status: 502, body: { error: 'The suggestion service did not answer.' } }
+      // Rate limits, rejected keys and server errors can succeed on another key.
+      return { ok: false, status: res.status, retryable: true }
     }
     const data = (await res.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
@@ -90,11 +133,11 @@ export async function handleSuggest(raw: unknown, env: Env, fetchFn: typeof fetc
     } catch {
       replies = []
     }
-    if (replies.length === 0) return { status: 502, body: { error: 'No usable replies came back.' } }
-    return { status: 200, body: { replies } }
+    if (replies.length === 0) return { ok: false, status: 502, retryable: false }
+    return { ok: true, replies }
   } catch (err) {
     console.error('[suggest] request failed', err instanceof Error ? err.message : 'unknown error')
-    return { status: 504, body: { error: 'The suggestion service timed out.' } }
+    return { ok: false, status: 504, retryable: true }
   } finally {
     clearTimeout(timer)
   }
@@ -130,6 +173,10 @@ export async function POST(request: Request): Promise<Response> {
   } catch {
     return json(400, { error: 'Body must be JSON.' })
   }
-  const result = await handleSuggest(raw, { GEMINI_API_KEY: process.env.GEMINI_API_KEY, GEMINI_MODEL: process.env.GEMINI_MODEL })
+  const result = await handleSuggest(raw, {
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GEMINI_API_KEYS: process.env.GEMINI_API_KEYS,
+    GEMINI_MODEL: process.env.GEMINI_MODEL,
+  })
   return json(result.status, result.body)
 }
