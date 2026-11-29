@@ -62,7 +62,8 @@ export interface MetricResult {
 export function findProbability(inference: unknown): number | null {
   if (inference === null || typeof inference !== 'object') return null
   for (const [k, v] of Object.entries(inference as Record<string, unknown>)) {
-    if (typeof v === 'number' && /prob/i.test(k) && v >= 0 && v <= 1) return v
+    // Flagsmith calls it chance_to_win; other engines say probability.
+    if (typeof v === 'number' && /prob|chance/i.test(k) && v >= 0 && v <= 1) return v
     const nested = findProbability(v)
     if (nested !== null) return nested
   }

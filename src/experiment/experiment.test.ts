@@ -95,6 +95,12 @@ describe('scoring', () => {
     expect(findProbability({ lift: 2 })).toBeNull()
   })
 
+  it("reads Flagsmith's chance_to_win, not the interval bounds", () => {
+    // The real shape Flagsmith returns for a metric's inference.
+    const inference = { ai_replies: { lift: -0.13, ci_low: -0.24, ci_high: -0.02, chance_to_win: 0.99 } }
+    expect(findProbability(inference)).toBe(0.99)
+  })
+
   it('computes arm means safely', () => {
     expect(armMean({ n: 4, sum: 20 })).toBe(5)
     expect(armMean({ n: 0, sum: 0 })).toBeNull()
