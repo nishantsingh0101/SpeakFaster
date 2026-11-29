@@ -6,6 +6,13 @@
 
 Toggle Wars (WeMakeDevs × Flagsmith), **Track 01: Test Something Real**.
 
+![The same question on both boards: spelling "less sugar" takes 34 seconds, the AI reply takes 4](docs/00-same-question.jpg)
+
+| | |
+|---|---|
+| ![Landing page: some people speak at 8 words a minute](docs/01-landing.jpg) | ![The AI board: four replies written for the question](docs/02-ai-board.jpg) |
+| ![Flagsmith experiment: AI replies over 99% chance to win, 16% faster](docs/05-flagsmith-experiment.jpg) | ![Ship the winner: roll out ai_replies through the same flag](docs/08-ship-the-winner.jpg) |
+
 ## The hypothesis
 
 > For a person who cannot speak or use their hands, **AI replies written for the exact question** let them answer **faster** than a ranked **offline phrase bank**, without saying what they meant any less often.
@@ -37,6 +44,14 @@ Every participant plays Ravi, 62, with ALS: he understands everything but cannot
 | Decision | Flagsmith's Bayesian engine, winner above a 95% chance to beat control |
 | Ship | End the experiment and roll the winner out through the same flag. No redeploy |
 
+### Decided before any data
+
+Written down before the first participant, and not changed after:
+- **Primary metric:** seconds per answer. **Guardrails:** "said what he meant" must not be credibly worse, and "gave up and spelled" must not be credibly higher.
+- **Ship AI replies** only if Flagsmith gives them at least a **95% chance** to be faster **and** neither guardrail is credibly worse. **Keep the phrase bank** if its chance is 95% or more. Anything in between is **inconclusive**, and we say so.
+- **Minimum:** 50 people per board before reading the result (smaller samples are noise).
+- **Fairness checks:** an A/A test (both arms get the same board) must find no winner, and the split must stay close to 50/50.
+
 Honesty rules built into the code:
 - If Flagsmith is not configured or unreachable, the participant gets a **practice** board and **nothing is recorded**. A missing key can never fake data.
 - Someone who has already finished plays again as practice, so nobody is counted twice.
@@ -45,26 +60,38 @@ Honesty rules built into the code:
 
 ## Simulation first: what we expect (clearly simulated)
 
-Before asking real people, we ran **240 simulated participants** through the real system, to check the pipeline and to make a prediction that real people can prove wrong.
+Before asking real people, we ran **simulated participants** through the real system: to check the pipeline, to prove the measurement is fair, and to make a prediction that real people can prove wrong.
 
 What is real in the simulation:
-- **The replies.** For each of the 8 questions, the actual phrase bank and 3 actual AI reply sets (24 model calls), with the actual wait measured for each. Saved in [`scripts/sim-inputs.json`](scripts/sim-inputs.json) so anyone can read them.
+- **The replies.** For each of the 8 questions, the actual phrase bank and 3 actual AI reply sets (24 model calls, Qwen on Groq), with the actual wait measured for each. Saved in [`scripts/sim-inputs.json`](scripts/sim-inputs.json) so anyone can read them.
 - **Whether a reply said what Ravi meant.** Decided by a separate, strict model call per board ("a reply that drops less sugar does not count"), not by us.
-- **The assignment and the maths.** Every simulated person got their board from the real `reply_mode` flag through the real Flagsmith SDK, and the result below is Flagsmith's own Bayesian analysis.
+- **The assignment and the maths.** Every simulated person got their board from the real `reply_mode` flag through the real Flagsmith SDK, and every number below is Flagsmith's own Bayesian analysis.
 
 What is simulated: the people. Each one has their own reading speed (3 to 5 words a second), pointing time (0.5 to 1.3 s, plus the app's 0.9 s rest), spelling speed (2 to 3.2 s a letter, with word prediction) and a 15 to 30% chance of accepting a near miss instead of spelling. The model is [`scripts/simModel.ts`](scripts/simModel.ts), and it is unit tested.
 
-Every simulated identity starts with `sim_`, and they were sent only to a **separate, self-hosted Flagsmith**, never to the live experiment.
+Simulated identities start with `sim_` or `aa_`, and went only to a **separate, self-hosted Flagsmith**, never to the live experiment.
 
-| Metric (Flagsmith, 113 bank vs 127 AI) | AI replies vs phrase bank | Chance AI is better |
+**1. A/A check: is the measurement fair?** Both arms got the identical phrase bank (`npm run sim:aa`). Flagsmith must not find a winner, and it did not:
+
+| Metric (120 vs 120, identical boards) | Difference | Chance to win |
 |---|---|---|
-| Seconds per answer | **13% faster** (11.6 s vs 13.3 s; 95% interval 2% to 24%) | **99.1%** |
-| Said what they meant | +1.5% (inconclusive) | 74% |
-| Gave up and spelled | **26% less often** | **99.99%** |
+| Seconds per answer | +0.06% | **49.6%** (a coin flip) |
+| Said what they meant | -0.9% | 32.5% |
+| Gave up and spelled | -3.4% | 66.3% |
 
-**Prediction: AI replies win on speed without hurting meaning**, because they include the detail that matters ("Yes, less sugar please") often enough to save a slow spell. The AI wait barely counts (about 0.3 s). The phrase bank still wins some questions outright ("I'm tired. I need some rest.").
+**2. AI replies vs phrase bank, run twice with different people:**
 
-Limits we know about: simulated people never get tired, never misread, and never hesitate between two close replies, and the judge is itself a model. Rerun it with `npm run sim:gather` then `npm run sim:run`. **The real answer comes from the live experiment below, and we report it either way.**
+| Metric | Run 1 (113 bank, 127 AI) | Run 2 (119 bank, 121 AI) |
+|---|---|---|
+| Seconds per answer | **13% faster**, 99.1% chance | **16% faster** (13.8 s vs 11.6 s), over 99% chance |
+| Said what they meant | +1.5%, no credible difference | -1.4%, no credible difference |
+| Gave up and spelled | **26% less often**, over 99% | **32% less often**, over 99% |
+
+![Flagsmith's numbers, charted: AI replies 16% faster, 32% less spelling, meaning too close to call](docs/06-verdict.jpg)
+
+**Prediction under the rule above: ship AI replies.** They include the detail that matters ("Yes, less sugar please") often enough to save a slow spell, and the AI wait barely counts (about 0.3 s). The phrase bank still wins some questions outright ("I'm tired. I need some rest."), and the AI misses others ("Yes, my back hurts").
+
+Limits we know about: simulated people never get tired, never misread, and never hesitate between two close replies, and the judge is itself a model. Rerun it with `npm run sim:gather`, `npm run sim:run` and `npm run sim:aa`. **The real answer comes from the live experiment on Flagsmith Cloud, and we report it either way.**
 
 ## How Flagsmith is used
 
@@ -80,7 +107,7 @@ Remove Flagsmith and the experiment stops existing: nobody is assigned a board, 
 npm install
 cp .env.example .env   # add your keys
 npm run dev            # http://localhost:5173
-npm test               # 190 unit tests
+npm test               # 192 unit tests
 npm run build
 ```
 
