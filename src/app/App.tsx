@@ -3,6 +3,7 @@ import Lenis from 'lenis'
 import { Landing } from '@/landing/Landing.tsx'
 import { Preloader } from '@/landing/Chrome.tsx'
 import { Challenge } from '@/challenge/Challenge.tsx'
+import { PhoneGate, isTouchOnly } from '@/challenge/PhoneGate.tsx'
 import { unlockAudio } from '@/safety/alarm.ts'
 
 type Route = 'landing' | 'challenge'
@@ -56,7 +57,13 @@ export default function App() {
   return (
     <>
       <Preloader />
-      {route === 'landing' ? <Landing onStart={() => go('challenge')} /> : <Challenge onExit={() => go('landing')} />}
+      {route === 'landing' ? (
+        <Landing onStart={() => go('challenge')} />
+      ) : isTouchOnly() ? (
+        <PhoneGate onExit={() => go('landing')} />
+      ) : (
+        <Challenge onExit={() => go('landing')} />
+      )}
     </>
   )
 }
