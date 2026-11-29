@@ -13,11 +13,17 @@
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 
-const BASE = (process.env.FLAGSMITH_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+// Cloud mode: `node scripts/setup-local-flagsmith.mjs --cloud` reads
+// FLAGSMITH_CLOUD_ADMIN_API_KEY from .env and uses Flagsmith Cloud.
+const CLOUD = process.argv.includes('--cloud')
+const DOTENV = existsSync('.env') ? Object.fromEntries([...readFileSync('.env', 'utf8').matchAll(/^([A-Z0-9_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()])) : {}
+const API_KEY = CLOUD ? process.env.FLAGSMITH_CLOUD_ADMIN_API_KEY || DOTENV.FLAGSMITH_CLOUD_ADMIN_API_KEY : ''
+const BASE = (process.env.FLAGSMITH_URL || (CLOUD ? 'https://api.flagsmith.com' : 'http://127.0.0.1:8000')).replace(/\/+$/, '')
 const EMAIL = process.env.FLAGSMITH_EMAIL || 'admin@runway.local'
 const PASSWORD = process.env.FLAGSMITH_PASSWORD || 'runway-local-pass'
 
-const ORG = 'Speak Faster'
+// On Cloud, use the organisation that already exists; locally, a dedicated one.
+const ORG = process.env.FLAGSMITH_ORG || (CLOUD ? null : 'Speak Faster')
 const PROJECT = 'Speak Faster'
 const ENVIRONMENT = 'Production'
 const FLAG = 'reply_mode'
@@ -37,7 +43,7 @@ let token = ''
 async function api(method, path, body) {
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Token ${token}` } : {}) },
+    headers: { 'Content-Type': 'application/json', ...(API_KEY ? { Authorization: `Api-Key ${API_KEY}` } : token ? { Authorization: `Token ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const text = await res.text()
@@ -61,12 +67,18 @@ async function all(path) {
 const step = (msg) => console.log(`- ${msg}`)
 
 async function main() {
-  token = (await api('POST', '/api/v1/auth/login/', { email: EMAIL, password: PASSWORD })).key
-  step('logged in')
+  if (CLOUD) {
+    if (!API_KEY) throw new Error('FLAGSMITH_CLOUD_ADMIN_API_KEY is missing from .env')
+    step('using the organisation API key')
+  } else {
+    token = (await api('POST', '/api/v1/auth/login/', { email: EMAIL, password: PASSWORD })).key
+    step('logged in')
+  }
 
   const orgs = await all('/api/v1/organisations/')
-  const org = orgs.find((o) => o.name === ORG) ?? (await api('POST', '/api/v1/organisations/', { name: ORG }))
-  step(`organisation "${ORG}" (#${org.id})`)
+  const org = ORG ? orgs.find((o) => o.name === ORG) ?? (await api('POST', '/api/v1/organisations/', { name: ORG })) : orgs[0]
+  if (!org) throw new Error('no organisation found for this key')
+  step(`organisation "${org.name}" (#${org.id})`)
 
   const projects = await all(`/api/v1/projects/?organisation=${org.id}`)
   const project = projects.find((p) => p.name === PROJECT) ?? (await api('POST', '/api/v1/projects/', { name: PROJECT, organisation: org.id }))
@@ -81,7 +93,10 @@ async function main() {
   const whPath = `/api/v1/environments/${envKey}/warehouse-connections/`
   const warehouse = { warehouse_type: 'postgres', config: { source: 'flagsmith_database' } }
   const connections = await all(whPath)
-  if (!connections.some((c) => c.config?.source === 'flagsmith_database')) {
+  // On Cloud the managed Flagsmith warehouse is enabled in the dashboard instead.
+  if (CLOUD) {
+    if (connections.length === 0) throw new Error('enable the Flagsmith warehouse in Production first (Environment Settings, Warehouse)')
+  } else if (!connections.some((c) => c.config?.source === 'flagsmith_database')) {
     const created = await api('POST', whPath, { ...warehouse, name: 'Flagsmith database' })
     await api('POST', `${whPath}${created.id}/test-warehouse-connection/`).catch(() => null)
   }
@@ -149,14 +164,27 @@ async function main() {
     step('experiment started, 50 / 50, everyone enrolled')
   }
 
-  writeEnv({
-    VITE_FLAGSMITH_ENVIRONMENT_KEY: envKey,
-    VITE_FLAGSMITH_API_URL: `${BASE}/api/v1/`,
-    VITE_FLAGSMITH_EVENTS_URL: `${BASE}/api/`,
-    FLAGSMITH_API_URL: BASE,
-    FLAGSMITH_EXPERIMENT_ID: String(experiment.id),
-    FLAGSMITH_ADMIN_TOKEN: token,
-  })
+  writeEnv(
+    CLOUD
+      ? {
+          VITE_FLAGSMITH_ENVIRONMENT_KEY: envKey,
+          // Empty: the SDK uses Flagsmith Cloud's own addresses.
+          VITE_FLAGSMITH_API_URL: '',
+          VITE_FLAGSMITH_EVENTS_URL: '',
+          FLAGSMITH_API_URL: BASE,
+          FLAGSMITH_EXPERIMENT_ID: String(experiment.id),
+          FLAGSMITH_ADMIN_API_KEY: API_KEY,
+          FLAGSMITH_ADMIN_TOKEN: '',
+        }
+      : {
+          VITE_FLAGSMITH_ENVIRONMENT_KEY: envKey,
+          VITE_FLAGSMITH_API_URL: '/flagsmith/api/v1/',
+          VITE_FLAGSMITH_EVENTS_URL: '/flagsmith/api/',
+          FLAGSMITH_API_URL: BASE,
+          FLAGSMITH_EXPERIMENT_ID: String(experiment.id),
+          FLAGSMITH_ADMIN_TOKEN: token,
+        },
+  )
   step('.env updated (values not shown)')
 }
 
