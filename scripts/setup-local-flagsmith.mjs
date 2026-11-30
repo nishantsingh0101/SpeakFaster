@@ -19,8 +19,9 @@ const CLOUD = process.argv.includes('--cloud')
 const DOTENV = existsSync('.env') ? Object.fromEntries([...readFileSync('.env', 'utf8').matchAll(/^([A-Z0-9_]+)=(.*)$/gm)].map((m) => [m[1], m[2].trim()])) : {}
 const API_KEY = CLOUD ? process.env.FLAGSMITH_CLOUD_ADMIN_API_KEY || DOTENV.FLAGSMITH_CLOUD_ADMIN_API_KEY : ''
 const BASE = (process.env.FLAGSMITH_URL || (CLOUD ? 'https://api.flagsmith.com' : 'http://127.0.0.1:8000')).replace(/\/+$/, '')
-const EMAIL = process.env.FLAGSMITH_EMAIL || 'admin@runway.local'
-const PASSWORD = process.env.FLAGSMITH_PASSWORD || 'runway-local-pass'
+// Your own admin login, from the environment or .env. There is no default.
+const EMAIL = process.env.FLAGSMITH_EMAIL || DOTENV.FLAGSMITH_EMAIL
+const PASSWORD = process.env.FLAGSMITH_PASSWORD || DOTENV.FLAGSMITH_PASSWORD
 
 // On Cloud, use the organisation that already exists; locally, a dedicated one.
 const ORG = process.env.FLAGSMITH_ORG || (CLOUD ? null : 'Speak Faster')
@@ -71,6 +72,7 @@ async function main() {
     if (!API_KEY) throw new Error('FLAGSMITH_CLOUD_ADMIN_API_KEY is missing from .env')
     step('using the organisation API key')
   } else {
+    if (!EMAIL || !PASSWORD) throw new Error('set FLAGSMITH_EMAIL and FLAGSMITH_PASSWORD (your self-hosted admin login) in .env')
     token = (await api('POST', '/api/v1/auth/login/', { email: EMAIL, password: PASSWORD })).key
     step('logged in')
   }
