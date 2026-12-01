@@ -3,6 +3,7 @@ import { motion, useMotionValueEvent, useScroll, useTransform } from 'motion/rea
 import { Header, Marquee } from './Chrome.tsx'
 import { useLiveResults, MIN_PER_ARM, type ArmNumbers, type LiveResults } from './useLiveResults.ts'
 import { formatChance } from '@/experiment/scoring.ts'
+import { Evidence } from './Evidence.tsx'
 
 interface LandingProps {
   onStart: () => void
@@ -18,6 +19,7 @@ export function Landing({ onStart }: LandingProps) {
       <Question />
       <Challenge onStart={onStart} />
       <Results live={live} />
+      <Evidence />
       <UnderTheHood />
       <Footer onStart={onStart} />
     </div>
@@ -326,6 +328,17 @@ function ArmColumn({ letter, name, n }: { letter: string; name: string; n: ArmNu
         </p>
         <p className="label text-mute">{n.people} people</p>
       </div>
+      <div
+        className="mt-4 h-1.5 overflow-hidden rounded-full bg-bone/10"
+        role="progressbar"
+        aria-label={`${name}: ${n.people} of the ${MIN_PER_ARM} people Flagsmith needs`}
+        aria-valuemin={0}
+        aria-valuemax={MIN_PER_ARM}
+        aria-valuenow={Math.min(n.people, MIN_PER_ARM)}
+      >
+        <div className="h-full bg-signal transition-[width] duration-700" style={{ width: `${Math.min(100, (n.people / MIN_PER_ARM) * 100)}%` }} />
+      </div>
+      <p className="label mt-2 text-mute">{n.people >= MIN_PER_ARM ? 'Enough for Flagsmith to call it' : `${MIN_PER_ARM - n.people} to go before Flagsmith calls it`}</p>
       <dl className="mt-8 space-y-6">
         {rows.map(([k, v]) => (
           <div key={k} className="flex items-end justify-between gap-6 border-b border-bone/10 pb-4">
@@ -358,6 +371,28 @@ function Verdict({ live }: { live: Extract<LiveResults, { state: 'live' }> }) {
   )
 }
 
+/** The fairness check the pre-registration asks for: is the split still close to 50/50? */
+function SplitCheck({ live }: { live: Extract<LiveResults, { state: 'live' }> }) {
+  const a = live.arms.phrase_bank.people
+  const b = live.arms.ai_replies.people
+  if (a + b === 0) return null
+  const p = live.srmPValue
+  const broken = p !== null && p < SRM_ALARM
+  return (
+    <p className="label mt-6 text-mute">
+      Split check: {a} vs {b} people.{' '}
+      {p === null ? 'Flagsmith runs its sample ratio test once enough people take part.' : broken ? (
+        <span className="text-signal">Flagsmith's sample ratio test flags the split (p = {p.toFixed(3)}). Results are not trusted until it is explained.</span>
+      ) : (
+        `Flagsmith's sample ratio test finds no problem (p = ${p.toFixed(2)}).`
+      )}
+    </p>
+  )
+}
+
+/** Below this, Flagsmith's sample ratio test says the split is broken. */
+const SRM_ALARM = 0.01
+
 function Results({ live }: { live: LiveResults }) {
   return (
     <section id="results" className="bg-ink px-5 py-24 md:px-10 md:py-36">
@@ -379,6 +414,7 @@ function Results({ live }: { live: LiveResults }) {
           {live.state === 'live' ? (
             <>
               <Verdict live={live} />
+              <SplitCheck live={live} />
               <p className="label mt-4 text-mute">Updated {new Date(live.updatedAt).toLocaleTimeString()} · refreshes every minute</p>
             </>
           ) : (

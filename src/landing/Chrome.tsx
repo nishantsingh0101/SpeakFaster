@@ -85,6 +85,7 @@ export function Header({ onStart }: HeaderProps) {
     ['#question', 'The question'],
     ['#challenge', 'The challenge'],
     ['#results', 'Live results'],
+    ['#evidence', 'The evidence'],
     ['#flagsmith', 'Under the hood'],
   ]
   return (

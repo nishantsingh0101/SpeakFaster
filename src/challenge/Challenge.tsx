@@ -130,9 +130,10 @@ export function Challenge({ onExit }: ChallengeProps) {
     // Someone who already finished plays again as practice, so nobody is counted twice.
     const final: Assignment = repeat ? { ...a, source: 'practice' } : a
     setAssignment(final)
+    if (final.source === 'flagsmith') track(EVENTS.headPointer, snap.source === 'camera' ? 1 : 0)
     setAnswers([])
     startRound(0, final)
-  }, [id, repeat, startRound])
+  }, [id, repeat, startRound, snap.source])
 
   const answer = useCallback(
     (text: string, via: Answer['via']) => {

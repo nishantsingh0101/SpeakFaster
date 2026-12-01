@@ -27,6 +27,8 @@ export const EVENTS = {
   meantIt: 'meant_it',
   spelled: 'spelled_instead',
   completed: 'challenge_completed',
+  /** 1 if the participant pointed with their head (webcam), 0 with a mouse. Lets head users be analysed apart. */
+  headPointer: 'head_pointer',
 } as const
 
 export interface Assignment {

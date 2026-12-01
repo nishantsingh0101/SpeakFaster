@@ -9,7 +9,8 @@
 | **Try it** | https://speak-faster.vercel.app (90 seconds, laptop or desktop) |
 | **Demo video (2:58)** | https://youtu.be/8BcKKq9d4_s |
 | **Hackathon** | Toggle Wars (WeMakeDevs × Flagsmith), **Track 01: Test Something Real** |
-| **Tests** | 192 unit tests, plus a type check and a production build (`npm test`, `npm run build`) |
+| **Tests** | 206 unit tests, plus a type check and a production build (`npm test`, `npm run build`) |
+| **Pre-registration** | [`PREREGISTRATION.md`](PREREGISTRATION.md), pinned by the git tag `prereg-live` |
 
 ![The same question on both boards: spelling "less sugar" takes 34 seconds, the AI reply takes 4](docs/00-same-question.jpg)
 
@@ -66,7 +67,8 @@ A working talking board, turned into a 90 second experiment anyone can take part
 | **Two ways to point** | Mouse (rest it, do not click), or the **webcam and your head**, tracked in the browser with MediaPipe Face Landmarker after a short calibration. |
 | **The challenge** | You play Ravi for four rounds. His wife Meera, daughter Asha or a nurse asks a question out loud, and you are shown a private intention, for example "Yes, but with less sugar". Say it with the board. After each answer you are asked "Did that say what he meant?" |
 | **The result card** | Your seconds per answer, words per minute and how often you said what you meant. |
-| **The live scoreboard** | On the landing page, Flagsmith's own numbers for the experiment, read through the Admin API by a server function. |
+| **The live scoreboard** | On the landing page, Flagsmith's own numbers for the experiment, read through the Admin API by a server function: people per board with progress toward the 50 Flagsmith needs, each metric, and the split check (Flagsmith's sample ratio test). |
+| **The evidence** | Also on the landing page, clearly labelled as simulated: the A/A check and both simulated runs, with Flagsmith's numbers, and a link to the pre-registration. |
 | **The simulator** | Simulated people with their own reading, pointing and spelling speeds, run through the real flag and the real replies, to check the pipeline and make a prediction before real data. |
 
 | | |
@@ -89,6 +91,7 @@ Remove Flagsmith and the experiment stops existing: nobody is assigned a board, 
 | **Experimentation: metrics** | Three mean metrics with a direction (one primary, two guardrails) and one occurrence metric. See the table below. |
 | **Bayesian analysis** | Flagsmith's chance to win and credible intervals are the only verdict. We never compute our own. |
 | **Admin API** | `api/results.ts` reads the experiment and its results for the live scoreboard, with the key kept on the server. |
+| **Flagsmith CLI** | `npm run verdict` reads the experiment through `flagsmith api`, applies the pre-registered rule, and completes the experiment (rolling the winner out) only after a person types `ship`. An [Agent Skill](skills/speakfaster-verdict/SKILL.md) lets a coding agent do the reading and stop for the person. |
 | **Self-hosted Flagsmith** | The simulator runs against a separate self-hosted instance (Docker), so simulated people never touch the live Cloud experiment. `scripts/setup-local-flagsmith.mjs` builds that instance through the Admin API. |
 
 ### The code that talks to Flagsmith
@@ -130,6 +133,7 @@ void flush()
 | `meant_it` | mean of 1/0 | up | Guardrail. "Did that say what he meant?" after every answer. A faster wrong answer is not a win. |
 | `spelled_instead` | mean of 1/0 | **down** | Guardrail. The participant gave up on the replies and spelled. |
 | `challenge_completed` | occurrence | up | Finished all four rounds. |
+| `head_pointer` | event, 1/0 | | Once per participant: 1 if they pointed with their head (webcam), 0 with a mouse. Lets head-pointer users be analysed apart and checks both boards got a similar mix. Not part of the decision. |
 | `ai_fallback` | event only | | The model failed and that AI round used the bank. Recorded so mixed rounds can be reported, never hidden. |
 
 These are not "number goes up" metrics: the primary one is lower-is-better, and the two guardrails stop the experiment from shipping something that is fast but wrong.
@@ -185,6 +189,8 @@ The only thing that differs between the two arms is where the four replies come 
 > For a person who cannot speak or use their hands, **AI replies written for the exact question** let them answer **faster** than a ranked **offline phrase bank**, without saying what they meant any less often.
 
 ### Decided before any data
+
+The full rule is in [`PREREGISTRATION.md`](PREREGISTRATION.md) and in code, unit tested, in [`src/experiment/decision.ts`](src/experiment/decision.ts).
 
 Written down before the first participant, and not changed after:
 
@@ -268,7 +274,8 @@ The same flag, metrics and rule run on **Flagsmith Cloud** (experiment "Speak Fa
 npm install
 cp .env.example .env   # add your keys (see below)
 npm run dev            # http://localhost:5173
-npm test               # 192 unit tests
+npm test               # 206 unit tests
+npm run verdict        # Flagsmith's readout under the rule, then the human gate
 npm run build
 ```
 
@@ -314,6 +321,15 @@ npm run sim:run      # 240 simulated people through the real flag (self-hosted o
 npm run sim:aa       # the A/A check: both arms get the phrase bank
 ```
 
+### Read the verdict, and ship it
+
+```bash
+npm run verdict -- --report   # readout only
+npm run verdict               # readout, then "Type ship to approve"
+```
+
+It reads the experiment, its results and its metrics through the Flagsmith CLI (`flagsmith api`), prints people per board, the split check and each metric with Flagsmith's change, interval and chance, and applies the rule. Run against the simulation's own experiment, it reproduces run 1 exactly: 13.1% faster (interval -24.0% to -2.2%, 99%), guardrails fine, **SHIP AI REPLIES**. Against the live experiment it says there is no data yet, and changes nothing.
+
 ### Deploy
 
 Vercel: import the repo and set the same variables. The static site, `api/suggest.ts` and `api/results.ts` deploy together.
@@ -332,6 +348,7 @@ src/
     replies.ts          the one difference between the arms
     scenarios.ts        Ravi, his family, the eight questions and intentions
     scoring.ts          result card numbers and scoreboard numbers
+    decision.ts         the pre-registered decision rule, pure and unit tested
   challenge/            the four-round challenge, dwell tiles, pointer ring, result card
   input/                mouse and head pointer, MediaPipe face tracking, calibration, gestures
   suggest/              offline phrase bank, ranking, word prediction, model client
@@ -340,20 +357,23 @@ src/
   voice/                speaks the chosen reply
 scripts/
   setup-local-flagsmith.mjs   builds the experiment on self-hosted Flagsmith via the Admin API
+  verdict.ts                  the readout and the human gate, through the Flagsmith CLI
   simulate.ts                 the grounded simulator (gather, run, A/A)
   simModel.ts                 how a simulated person reads, points and spells
   sim-inputs.json             the real replies and waits the simulation used
   sim-results*.json           simulation outputs
+skills/speakfaster-verdict/  an Agent Skill: read the verdict with the Flagsmith CLI, then stop for a person
+PREREGISTRATION.md      the hypothesis, metrics and decision rule, tagged prereg-live
 docs/                   screenshots used in this README
 ```
 
 ## 10. Tests
 
-192 unit tests (Vitest). `npx tsc -b`, `npm test` and `npm run build` all pass.
+206 unit tests (Vitest). `npx tsc -b`, `npm test` and `npm run build` all pass.
 
 | Area | What is tested |
 |---|---|
-| Experiment | arm assignment, practice mode when Flagsmith is missing, scoring, scoreboard numbers |
+| Experiment | arm assignment, practice mode when Flagsmith is missing, scoring, scoreboard numbers, the split check, and the decision rule (ship only at 95% with both guardrails measured and fine, never on a broken split or under 50 per board) |
 | `api/suggest` | four replies, keys only in headers, bad input, junk from the model, 30 requests a minute per client, key rotation on rate limits, Groq to Gemini fallback |
 | `api/results` | not configured without leaking anything, admin key only in headers, one minute cache, last good numbers when Flagsmith fails |
 | Input | pointer and dwell, calibration, camera, face tracking, gestures |
@@ -366,7 +386,7 @@ docs/                   screenshots used in this README
 | Criterion | Where |
 |---|---|
 | **One experiment done well** | One flag, one hypothesis, one decision a real AAC product has to make. [Section 1](#1-the-problem), [section 5](#5-the-experiment-design) |
-| **A clear hypothesis** | Written as a single sentence, with the decision rule and sample size fixed before any data. [Section 5](#5-the-experiment-design) |
+| **A clear hypothesis** | Written as a single sentence, with the decision rule and sample size fixed before any data, in [`PREREGISTRATION.md`](PREREGISTRATION.md) and as tested code. [Section 5](#5-the-experiment-design) |
 | **Versions behind a flag** | `reply_mode`: `phrase_bank` vs `ai_replies`, and shipping is a flag change. [Section 3](#3-how-flagsmith-fits-in) |
 | **A metric from real events** | `answer_seconds`, `meant_it`, `spelled_instead` and `challenge_completed`, sent with `trackEvent` from every answer, analysed by Flagsmith. [Section 3](#the-metrics) |
 | **Results you can explain** | A/A check, two runs, the rule applied line by line, and what is real versus simulated. [Section 7](#7-results) |

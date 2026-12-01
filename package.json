@@ -12,9 +12,11 @@
     "preview": "vite preview",
     "sim:gather": "vite-node scripts/simulate.ts -- --gather",
     "sim:run": "vite-node scripts/simulate.ts -- --run 240",
-    "sim:aa": "vite-node scripts/simulate.ts -- --run 240 --aa"
+    "sim:aa": "vite-node scripts/simulate.ts -- --run 240 --aa",
+    "verdict": "vite-node scripts/verdict.ts --"
   },
   "dependencies": {
+    "@flagsmith/cli": "^2.0.0",
     "@flagsmith/flagsmith": "^12.6.0",
     "@fontsource-variable/oswald": "^5.3.0",
     "@fontsource/atkinson-hyperlegible": "^5.3.0",

@@ -42,6 +42,8 @@ export type LiveResults =
       speedProbability: number | null
       /** People still needed on the smaller board before Flagsmith calls it. */
       neededForVerdict: number
+      /** Flagsmith's sample ratio test: a small p means the 50/50 split is broken. */
+      srmPValue: number | null
     }
 
 /** Flagsmith names the default value's arm "control"; our variation key is "ai_replies". */
@@ -80,6 +82,7 @@ export function toLiveResults(body: ApiBody): LiveResults {
     arms,
     speedProbability,
     neededForVerdict: Math.max(0, MIN_PER_ARM - Math.min(arms.phrase_bank.people, arms.ai_replies.people)),
+    srmPValue: body.srmPValue,
   }
 }
 
